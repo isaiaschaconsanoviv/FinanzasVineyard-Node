@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { PrismaClient } from "@prisma/client";
 import { validarFechaCorte, sincronizarIngresoMongo } from "@/lib/balances";
+import { notificar, formatearMXN } from "@/lib/push";
 
 const prisma = new PrismaClient();
 
@@ -71,6 +72,15 @@ export async function POST(req: Request) {
     if (entradaId) {
       await sincronizarIngresoMongo(prisma, entradaId);
     }
+
+    after(() =>
+      notificar("gastos", {
+        title: `💸 Nuevo gasto: ${formatearMXN(nuevoGasto.importe)}`,
+        body: `${nuevoGasto.concepto} (${nuevoGasto.cuenta})${nuevoGasto.pagado ? "" : " · Pendiente de pago"}
+Registrado por ${nuevoGasto.elaboradoPor}`,
+        url: entradaId ? `/entradas/${entradaId}` : "/gastos",
+      })
+    );
 
     return NextResponse.json(nuevoGasto, { status: 201 });
   } catch (error: any) {

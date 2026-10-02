@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { PrismaClient } from '@prisma/client';
+import { notificar, formatearMXN } from '@/lib/push';
 
 const prisma = new PrismaClient();
 
@@ -26,8 +27,19 @@ export async function POST(req: Request) {
         fecha: data.fecha ? new Date(data.fecha) : new Date(),
         entradaId: data.entradaId || null,
         comprobante: data.comprobante || null
-      }
+      },
+      include: { promesa: { select: { persona: true, proyectoId: true, proyecto: { select: { nombre: true } } } } }
     });
+
+    const monto = aportacion.moneda === 'USD' ? `$${aportacion.cantidad.toFixed(2)} USD` : formatearMXN(aportacion.cantidad);
+
+    after(() =>
+      notificar('aportaciones', {
+        title: `🙌 Nueva aportación · ${aportacion.promesa.proyecto.nombre}`,
+        body: `${aportacion.promesa.persona} aportó ${monto} a su promesa`,
+        url: `/promesas/proyectos/${aportacion.promesa.proyectoId}`,
+      })
+    );
 
     return NextResponse.json(aportacion);
   } catch (error: any) {

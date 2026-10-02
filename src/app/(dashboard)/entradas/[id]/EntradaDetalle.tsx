@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Trash2, ChevronLeft, Plus, Edit2, Receipt, Share2 } from "lucide-react";
+import { Trash2, ChevronLeft, Plus, Edit2, Receipt, Share2, CheckCircle2 } from "lucide-react";
 import { Select } from "@/components/ui/Select";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { GastoModal } from "@/components/ui/GastoModal";
@@ -26,6 +26,7 @@ export default function EntradaDetalle({ entrada, isReadOnly }: { entrada: any, 
   const [isEditingDiferencia, setIsEditingDiferencia] = useState(false);
   const [notasLocal, setNotasLocal] = useState(entrada.notas || "");
   const [isNotasModalOpen, setIsNotasModalOpen] = useState(false);
+  const [isConfirmarModalOpen, setIsConfirmarModalOpen] = useState(false);
   const [confirmModal, setConfirmModal] = useState<{isOpen: boolean, idToDelete: string | null, type: 'registro' | 'gasto' | 'entrada'}>({ isOpen: false, idToDelete: null, type: 'registro' });
   const [viewerModal, setViewerModal] = useState<{ isOpen: boolean, fileUrl: string | null }>({ isOpen: false, fileUrl: null });
   const [otros, setOtros] = useState<{ id: number, tipo: string, importe: string, moneda: string }[]>([]);
@@ -330,6 +331,21 @@ export default function EntradaDetalle({ entrada, isReadOnly }: { entrada: any, 
     }
   };
 
+  const handleConfirmarEntrada = async () => {
+    setIsConfirmarModalOpen(false);
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/entradas/${entrada.id}/confirmar`, { method: "POST" });
+      if (!res.ok) throw new Error((await res.json()).error || "Error al confirmar la entrada");
+      router.refresh();
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleShareWhatsApp = () => {
     const fechaFormat = new Date(entrada.fecha).toLocaleDateString('es-MX', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
     
@@ -394,6 +410,12 @@ export default function EntradaDetalle({ entrada, isReadOnly }: { entrada: any, 
             <h1 className="text-3xl font-bold" style={{ textTransform: 'capitalize', lineHeight: '1.2' }}>
               {new Date(entrada.fecha).toLocaleDateString('es-MX', { timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
             </h1>
+            {entrada.confirmadaEn && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--success)', fontSize: '0.9rem' }}>
+                <CheckCircle2 size={16} />
+                Confirmada por {entrada.confirmadaPor} el {new Date(entrada.confirmadaEn).toLocaleString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+              </div>
+            )}
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', color: 'var(--text-secondary)' }}>
               Tipo de Cambio:
               {isEditingTc ? (
@@ -453,6 +475,12 @@ export default function EntradaDetalle({ entrada, isReadOnly }: { entrada: any, 
           </div>
         </div>
         <div className="header-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
+          {!isReadOnly && entrada.registros.length > 0 && (
+            <button onClick={() => setIsConfirmarModalOpen(true)} disabled={loading} className="btn btn-secondary" style={{ gap: '0.5rem', backgroundColor: 'rgba(139, 92, 246, 0.15)', color: '#c4b5fd', borderColor: 'rgba(139, 92, 246, 0.3)' }}>
+              <CheckCircle2 size={18} />
+              {entrada.confirmadaEn ? 'Reconfirmar Entrada' : 'Confirmar Entrada'}
+            </button>
+          )}
           {!isReadOnly && (
             <button onClick={() => setConfirmModal({ isOpen: true, idToDelete: entrada.id, type: 'entrada' })} className="btn btn-secondary" style={{ gap: '0.5rem', backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.3)' }}>
               <Trash2 size={18} />
@@ -898,10 +926,21 @@ export default function EntradaDetalle({ entrada, isReadOnly }: { entrada: any, 
         message={`¿Estás seguro de que deseas eliminar est${confirmModal.type === 'entrada' ? 'a' : 'e'} ${confirmModal.type}? Esta acción no se puede deshacer.`} 
         confirmText="Sí, eliminar" 
         cancelText="Cancelar" 
-        isDanger={true} 
+        isDanger={true}
       />
 
-      <GastoModal 
+      <ConfirmModal
+        isOpen={isConfirmarModalOpen}
+        onClose={() => setIsConfirmarModalOpen(false)}
+        onConfirm={handleConfirmarEntrada}
+        title={entrada.confirmadaEn ? "Reconfirmar Entrada" : "Confirmar Entrada"}
+        message="¿Ya se contó todo y los montos son correctos? Se enviará una notificación con el resumen a los usuarios suscritos."
+        confirmText="Sí, confirmar"
+        cancelText="Cancelar"
+        isDanger={false}
+      />
+
+      <GastoModal
         isOpen={isGastoModalOpen}
         onClose={() => {
           setIsGastoModalOpen(false);

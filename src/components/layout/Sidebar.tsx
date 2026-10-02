@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import Image from "next/image";
-import { LayoutDashboard, Receipt, Calculator, Settings, Users, LogOut, Menu, X, Wallet, Briefcase, PieChart, Target } from 'lucide-react';
+import { LayoutDashboard, Receipt, Calculator, Settings, Users, LogOut, Menu, X, Wallet, Briefcase, PieChart, Target, Bell } from 'lucide-react';
 import { usePathname } from "next/navigation";
 import "../../app/responsive.css";
 import { ConfirmModal } from "../ui/ConfirmModal";
@@ -90,6 +90,10 @@ export function Sidebar({ userName, userRole }: { userName: string, userRole?: s
           )}
         </nav>
         <div className="sidebar-footer">
+          <Link href="/notificaciones" className="nav-link" onClick={closeMenu}>
+            <Bell size={18} />
+            <span>Notificaciones</span>
+          </Link>
           <button 
             onClick={() => setIsLogoutModalOpen(true)} 
             className="nav-link text-danger" 

@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { PrismaClient } from '@prisma/client';
+import { notificar, formatearMXN } from '@/lib/push';
 
 const prisma = new PrismaClient();
 
@@ -26,8 +27,22 @@ export async function POST(req: Request) {
         cantidadUSD: data.cantidadUSD ? parseFloat(data.cantidadUSD) : 0,
         fechaLimite: data.fechaLimite ? new Date(data.fechaLimite) : null,
         notas: data.notas || null
-      }
+      },
+      include: { proyecto: { select: { nombre: true } } }
     });
+
+    const montos = [
+      promesa.cantidadMXN > 0 ? formatearMXN(promesa.cantidadMXN) : null,
+      promesa.cantidadUSD > 0 ? `$${promesa.cantidadUSD.toFixed(2)} USD` : null,
+    ].filter(Boolean).join(' + ');
+
+    after(() =>
+      notificar('promesas', {
+        title: `🎯 Nueva promesa · ${promesa.proyecto.nombre}`,
+        body: `${promesa.persona}${montos ? ` prometió ${montos}` : ' registró una promesa'}`,
+        url: `/promesas/proyectos/${promesa.proyectoId}`,
+      })
+    );
 
     return NextResponse.json(promesa);
   } catch (error: any) {

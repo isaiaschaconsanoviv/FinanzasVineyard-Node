@@ -97,7 +97,8 @@ export function GastoModal({ isOpen, onClose, fechaPredefinida, entradaId, gasto
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          fecha: fechaPredefinida.toISOString(),
+          // Se registra con la fecha/hora actual (no la de la entrada) para no caer antes del último corte.
+          fecha: new Date().toISOString(),
           cuenta,
           concepto,
           importe: parseFloat(importe),

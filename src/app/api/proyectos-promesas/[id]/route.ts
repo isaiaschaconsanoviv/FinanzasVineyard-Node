@@ -26,7 +26,15 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       return NextResponse.json({ error: 'Proyecto no encontrado' }, { status: 404 });
     }
 
-    return NextResponse.json(proyecto);
+    // Gastos cargados a la cuenta del proyecto (para calcular el saldo real)
+    const gastos = proyecto.cuenta
+      ? await prisma.gasto.findMany({
+          where: { cuenta: proyecto.cuenta.nombre },
+          orderBy: { fecha: 'desc' }
+        })
+      : [];
+
+    return NextResponse.json({ ...proyecto, gastos });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

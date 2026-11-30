@@ -26,7 +26,8 @@ export async function POST(req: Request) {
         moneda: data.moneda, // "MXN" o "USD"
         fecha: data.fecha ? new Date(data.fecha) : new Date(),
         entradaId: data.entradaId || null,
-        comprobante: data.comprobante || null
+        comprobante: data.comprobante || null,
+        metodo: data.metodo === 'BANCO' ? 'BANCO' : 'EFECTIVO'
       },
       include: { promesa: { select: { persona: true, proyectoId: true, proyecto: { select: { nombre: true } } } } }
     });

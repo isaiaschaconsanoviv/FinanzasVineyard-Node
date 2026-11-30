@@ -14,7 +14,8 @@ export default function EditGastoForm({ gasto }: { gasto: any }) {
     cuenta: gasto.cuenta || "",
     concepto: gasto.concepto || "",
     importe: gasto.importe?.toString() || "",
-    pagado: gasto.pagado ?? true
+    pagado: gasto.pagado ?? true,
+    metodo: gasto.metodo === 'BANCO' ? 'BANCO' : 'EFECTIVO'
   });
   const [customAccounts, setCustomAccounts] = useState<any[]>([]);
 
@@ -136,6 +137,21 @@ export default function EditGastoForm({ gasto }: { gasto: any }) {
               required 
             />
           </div>
+        </div>
+
+        <div className="input-group mb-6">
+          <label>Pagado con</label>
+          <Select
+            id="metodo"
+            name="metodo"
+            value={formData.metodo}
+            onChange={handleChange}
+            options={[
+              { value: "EFECTIVO", label: "Efectivo" },
+              { value: "BANCO", label: "Banco (transferencia / tarjeta)" }
+            ]}
+            required
+          />
         </div>
 
         <div className="mb-6" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid var(--border-color)' }}>

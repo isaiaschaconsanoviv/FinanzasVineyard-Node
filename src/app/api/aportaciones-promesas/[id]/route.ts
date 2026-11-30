@@ -40,7 +40,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         cantidad: data.cantidad !== undefined ? parseFloat(data.cantidad) : undefined,
         moneda: data.moneda,
         fecha: data.fecha ? new Date(data.fecha) : undefined,
-        ...(data.comprobante !== undefined && { comprobante: data.comprobante })
+        ...(data.comprobante !== undefined && { comprobante: data.comprobante }),
+        ...(data.metodo && { metodo: data.metodo === 'BANCO' ? 'BANCO' : 'EFECTIVO' })
       }
     });
 

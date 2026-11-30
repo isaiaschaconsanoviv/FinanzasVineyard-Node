@@ -53,7 +53,7 @@ export async function PATCH(req: Request, props: { params: Promise<{ id: string 
 
     const { id } = params;
     const body = await req.json();
-    const { cuenta, concepto, importe, pagado, comprobantes } = body;
+    const { cuenta, concepto, importe, pagado, comprobantes, metodo } = body;
 
     const gastoExistente = await prisma.gasto.findUnique({ where: { id } });
     if (!gastoExistente) {
@@ -78,6 +78,7 @@ export async function PATCH(req: Request, props: { params: Promise<{ id: string 
         ...(importe !== undefined ? { importe: parseFloat(importe) } : {}),
         ...(pagado !== undefined ? { pagado: Boolean(pagado) } : {}),
         ...(comprobantes ? { comprobantes } : {}),
+        ...(metodo ? { metodo: metodo === 'BANCO' ? 'BANCO' : 'EFECTIVO' } : {}),
       }
     });
 

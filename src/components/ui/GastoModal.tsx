@@ -16,6 +16,7 @@ export function GastoModal({ isOpen, onClose, fechaPredefinida, entradaId, gasto
   const [concepto, setConcepto] = useState('');
   const [importe, setImporte] = useState('');
   const [pagado, setPagado] = useState(true);
+  const [metodo, setMetodo] = useState('EFECTIVO');
   const [filesToUpload, setFilesToUpload] = useState<File[]>([]);
   const [existingComprobantes, setExistingComprobantes] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -41,6 +42,7 @@ export function GastoModal({ isOpen, onClose, fechaPredefinida, entradaId, gasto
         setConcepto(gastoToEdit.concepto);
         setImporte(gastoToEdit.importe.toString());
         setPagado(gastoToEdit.pagado ?? true);
+        setMetodo(gastoToEdit.metodo === 'BANCO' ? 'BANCO' : 'EFECTIVO');
         const existing = gastoToEdit.comprobantes || [];
         setExistingComprobantes(existing);
         setFilesToUpload([]);
@@ -49,6 +51,7 @@ export function GastoModal({ isOpen, onClose, fechaPredefinida, entradaId, gasto
         setConcepto('');
         setImporte('');
         setPagado(true);
+        setMetodo('EFECTIVO');
         setExistingComprobantes([]);
         setFilesToUpload([]);
       }
@@ -103,6 +106,7 @@ export function GastoModal({ isOpen, onClose, fechaPredefinida, entradaId, gasto
           concepto,
           importe: parseFloat(importe),
           pagado,
+          metodo,
           comprobantes: finalComprobantes,
           ...(entradaId && !isEditing ? { entradaId } : {})
         })
@@ -201,6 +205,21 @@ export function GastoModal({ isOpen, onClose, fechaPredefinida, entradaId, gasto
                   required
                 />
               </div>
+            </div>
+
+            <div className="mb-6">
+              <label className="block text-sm font-medium mb-2 text-gray-300">Pagado con</label>
+              <Select
+                id="metodo"
+                name="metodo"
+                options={[
+                  { value: 'EFECTIVO', label: 'Efectivo' },
+                  { value: 'BANCO', label: 'Banco (transferencia / tarjeta)' }
+                ]}
+                value={metodo}
+                onChange={(e) => setMetodo(e.target.value)}
+                required
+              />
             </div>
 
             <div className="mb-6">

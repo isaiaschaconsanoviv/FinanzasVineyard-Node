@@ -87,6 +87,7 @@ model Gasto {
   elaboradoPor String
   comprobantes   String[] @default([])
   pagado       Boolean  @default(true)
+  metodo       String?  // "EFECTIVO" | "BANCO" (null = efectivo)
 }
 
 model Corte {
@@ -163,4 +164,5 @@ model AportacionPromesa {
   entradaId   String?   @db.ObjectId
   entrada     Entrada?  @relation(fields: [entradaId], references: [id], onDelete: SetNull)
   comprobante String?
+  metodo      String?   // "EFECTIVO" | "BANCO" (null = efectivo)
 }

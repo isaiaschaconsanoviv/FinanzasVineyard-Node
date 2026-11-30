@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { fecha, cuenta, concepto, importe, elaboradoPor, entradaId, comprobantes, pagado } = body;
+    const { fecha, cuenta, concepto, importe, elaboradoPor, entradaId, comprobantes, pagado, metodo } = body;
 
     const nombreUsuario = elaboradoPor || (session.user as any)?.name || "Administrador";
 
@@ -65,6 +65,7 @@ export async function POST(req: Request) {
         elaboradoPor: nombreUsuario,
         comprobantes: comprobantes || [],
         pagado: pagado !== undefined ? Boolean(pagado) : true,
+        metodo: metodo === 'BANCO' ? 'BANCO' : 'EFECTIVO',
         ...(entradaId ? { entradaId } : {})
       }
     });

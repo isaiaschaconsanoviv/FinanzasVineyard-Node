@@ -34,7 +34,7 @@ export default function ProyectoPromesaPage() {
   const [promesaToEdit, setPromesaToEdit] = useState<string | null>(null);
   
   const [aportacionForm, setAportacionForm] = useState({
-    promesaId: "", cantidad: "", moneda: "MXN", fecha: new Date().toISOString().split('T')[0]
+    promesaId: "", cantidad: "", moneda: "MXN", metodo: "EFECTIVO", fecha: new Date().toISOString().split('T')[0]
   });
 
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
@@ -124,6 +124,7 @@ export default function ProyectoPromesaPage() {
       promesaId,
       cantidad: aportacion.cantidad,
       moneda: aportacion.moneda,
+      metodo: aportacion.metodo === 'BANCO' ? 'BANCO' : 'EFECTIVO',
       fecha: new Date(aportacion.fecha).toISOString().split('T')[0]
     });
     setFileToUpload(null);
@@ -158,7 +159,7 @@ export default function ProyectoPromesaPage() {
       });
       if (res.ok) {
         setIsAportacionModalOpen(false);
-        setAportacionForm({ promesaId: "", cantidad: "", moneda: "MXN", fecha: new Date().toISOString().split('T')[0] });
+        setAportacionForm({ promesaId: "", cantidad: "", moneda: "MXN", metodo: "EFECTIVO", fecha: new Date().toISOString().split('T')[0] });
         setFileToUpload(null);
         setAportacionToEdit(null);
         fetchProyecto();
@@ -212,8 +213,43 @@ export default function ProyectoPromesaPage() {
     const objetivoMXN = proyecto.meta ? proyecto.meta : totalPrometidoMXN;
     const porcentajeMXN = objetivoMXN > 0 ? Math.min(100, Math.round((totalAportadoMXN / objetivoMXN) * 100)) : 0;
 
-    return { totalPrometidoMXN, totalPrometidoUSD, totalAportadoMXN, totalAportadoUSD, porcentajeMXN, objetivoMXN };
+    // Saldo real: aportaciones (ingresos) menos gastos pagados de la cuenta del proyecto,
+    // separado por dónde está el dinero (efectivo o banco). Sin método = efectivo.
+    const esBanco = (m: any) => m === 'BANCO';
+    const ingresos = { efectivoMXN: 0, bancoMXN: 0, efectivoUSD: 0, bancoUSD: 0 };
+    proyecto.promesas?.forEach((p: any) => {
+      p.aportaciones?.forEach((a: any) => {
+        const key = `${esBanco(a.metodo) ? 'banco' : 'efectivo'}${a.moneda === 'USD' ? 'USD' : 'MXN'}` as keyof typeof ingresos;
+        ingresos[key] += a.cantidad;
+      });
+    });
+
+    let gastosEfectivo = 0;
+    let gastosBanco = 0;
+    let gastosPendientes = 0;
+    proyecto.gastos?.forEach((g: any) => {
+      if (g.pagado === false) { gastosPendientes += g.importe; return; }
+      if (esBanco(g.metodo)) gastosBanco += g.importe;
+      else gastosEfectivo += g.importe;
+    });
+
+    const saldoEfectivoMXN = ingresos.efectivoMXN - gastosEfectivo;
+    const saldoBancoMXN = ingresos.bancoMXN - gastosBanco;
+    const saldo = {
+      totalMXN: saldoEfectivoMXN + saldoBancoMXN,
+      efectivoMXN: saldoEfectivoMXN,
+      bancoMXN: saldoBancoMXN,
+      efectivoUSD: ingresos.efectivoUSD,
+      bancoUSD: ingresos.bancoUSD,
+      gastosPagados: gastosEfectivo + gastosBanco,
+      gastosPendientes
+    };
+
+    return { totalPrometidoMXN, totalPrometidoUSD, totalAportadoMXN, totalAportadoUSD, porcentajeMXN, objetivoMXN, saldo };
   };
+
+  const mxn = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('es-MX', { maximumFractionDigits: 2 })}`;
+  const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} USD`;
 
   if (loading) return <div className="p-8 text-center text-gray-400">Cargando proyecto...</div>;
   if (!proyecto) return <div className="p-8 text-center text-gray-400">Proyecto no encontrado</div>;
@@ -283,6 +319,69 @@ export default function ProyectoPromesaPage() {
             <div style={{ width: `${stats.porcentajeMXN}%`, height: '100%', backgroundColor: 'var(--accent-primary)', transition: 'width 0.5s ease' }}></div>
           </div>
         </div>
+      </div>
+
+      {/* Saldo real del proyecto */}
+      <div className="glass-panel" style={{ padding: '1.5rem', marginBottom: '2rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '1.25rem' }}>
+          <h2 className="text-xl font-bold" style={{ margin: 0 }}>Saldo Real del Proyecto</h2>
+          <span className="text-sm text-gray-400">
+            Aportado {mxn(stats.totalAportadoMXN)} − Gastos pagados {mxn(stats.saldo.gastosPagados)}
+            {proyecto.cuenta ? ` (cuenta "${proyecto.cuenta.nombre}")` : ''}
+          </span>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+          <div style={{ padding: '1rem', borderRadius: '0.5rem', background: 'rgba(139, 92, 246, 0.08)', border: '1px solid rgba(139, 92, 246, 0.25)' }}>
+            <div className="text-gray-400 text-sm font-semibold mb-1">Saldo Total</div>
+            <div className={`text-3xl font-bold ${stats.saldo.totalMXN < 0 ? 'text-danger' : ''}`}>{mxn(stats.saldo.totalMXN)}</div>
+            {(stats.saldo.efectivoUSD + stats.saldo.bancoUSD) > 0 && (
+              <div className="text-sm text-gray-400 mt-1">Y {usd(stats.saldo.efectivoUSD + stats.saldo.bancoUSD)}</div>
+            )}
+          </div>
+          <div style={{ padding: '1rem', borderRadius: '0.5rem', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+            <div className="text-gray-400 text-sm font-semibold mb-1">💵 En Efectivo</div>
+            <div className={`text-2xl font-bold ${stats.saldo.efectivoMXN < 0 ? 'text-danger' : ''}`}>{mxn(stats.saldo.efectivoMXN)}</div>
+            {stats.saldo.efectivoUSD > 0 && <div className="text-sm text-gray-400 mt-1">Y {usd(stats.saldo.efectivoUSD)}</div>}
+          </div>
+          <div style={{ padding: '1rem', borderRadius: '0.5rem', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+            <div className="text-gray-400 text-sm font-semibold mb-1">🏦 En Banco</div>
+            <div className={`text-2xl font-bold ${stats.saldo.bancoMXN < 0 ? 'text-danger' : ''}`}>{mxn(stats.saldo.bancoMXN)}</div>
+            {stats.saldo.bancoUSD > 0 && <div className="text-sm text-gray-400 mt-1">Y {usd(stats.saldo.bancoUSD)}</div>}
+          </div>
+        </div>
+        {stats.saldo.gastosPendientes > 0 && (
+          <div className="text-sm text-warning mt-3">
+            Hay {mxn(stats.saldo.gastosPendientes)} en gastos pendientes por pagar (no se han descontado del saldo).
+          </div>
+        )}
+
+        {proyecto.gastos?.length > 0 && (
+          <div style={{ marginTop: '1.25rem', overflowX: 'auto' }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Concepto</th>
+                  <th className="hide-on-mobile">Método</th>
+                  <th style={{ textAlign: 'right' }}>Importe</th>
+                </tr>
+              </thead>
+              <tbody>
+                {proyecto.gastos.map((g: any) => (
+                  <tr key={g.id}>
+                    <td>{new Date(g.fecha).toLocaleDateString('es-MX')}</td>
+                    <td>
+                      {g.concepto}
+                      {g.pagado === false && <span className="text-warning text-xs" style={{ marginLeft: '0.5rem' }}>(Pendiente)</span>}
+                    </td>
+                    <td className="hide-on-mobile">{g.metodo === 'BANCO' ? 'Banco' : 'Efectivo'}</td>
+                    <td className="text-danger font-semibold" style={{ textAlign: 'right' }}>−{mxn(g.importe)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <div className="glass-panel" style={{ overflow: 'hidden' }}>
@@ -527,6 +626,20 @@ export default function ProyectoPromesaPage() {
                 />
               </div>
               <div className="input-group">
+                <label>¿Dónde se recibió?</label>
+                <Select
+                  id="metodo"
+                  name="metodo"
+                  required
+                  value={aportacionForm.metodo}
+                  onChange={e => setAportacionForm({...aportacionForm, metodo: e.target.value})}
+                  options={[
+                    { value: "EFECTIVO", label: "Efectivo" },
+                    { value: "BANCO", label: "Banco (depósito / transferencia)" }
+                  ]}
+                />
+              </div>
+              <div className="input-group">
                 <label>Fecha de Aportación</label>
                 <input type="date" className="input-field" required 
                   value={aportacionForm.fecha} onChange={e => setAportacionForm({...aportacionForm, fecha: e.target.value})} 
@@ -598,7 +711,10 @@ export default function ProyectoPromesaPage() {
                     <div key={aportacion.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', background: 'rgba(255,255,255,0.03)', borderRadius: '0.5rem', border: '1px solid rgba(255,255,255,0.05)' }}>
                       <div>
                         <div className="font-bold text-lg text-success">${aportacion.cantidad.toLocaleString()} {aportacion.moneda}</div>
-                        <div className="text-sm text-gray-400">{new Date(aportacion.fecha).toLocaleDateString('es-MX', { timeZone: 'UTC' })}</div>
+                        <div className="text-sm text-gray-400">
+                          {new Date(aportacion.fecha).toLocaleDateString('es-MX', { timeZone: 'UTC' })}
+                          {' · '}{aportacion.metodo === 'BANCO' ? '🏦 Banco' : '💵 Efectivo'}
+                        </div>
                       </div>
                       
                       <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
